@@ -1,0 +1,21 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "honeybee-claude-acp",
+  "description": "Multi-agent coordination via ACP protocol — events, claims, shared state, and wait",
+  "owner": {
+    "name": "Honeybee AI",
+    "email": "jocelyn@honeyb.dev"
+  },
+  "plugins": [
+    {
+      "name": "claude-acp",
+      "description": "ACP coordination for Claude Code — events, claims, state, and wait via MCP + hooks",
+      "version": "1.0.0",
+      "author": {
+        "name": "Honeybee AI",
+        "email": "jocelyn@honeyb.dev"
+      },
+      "source": "./"
+    }
+  ]
+}
