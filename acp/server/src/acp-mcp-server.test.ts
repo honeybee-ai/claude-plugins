@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { handleAcpTool } from './acp-mcp-server.js';
+import { handleWaggleTool } from './acp-mcp-server.js';
 import { normalizeWait } from './wait.js';
 import type { AcpBackend } from './types.js';
 
@@ -51,12 +51,12 @@ describe('normalizeWait', () => {
   });
 });
 
-// ─── handleAcpTool ──────────────────────────────────────────────
+// ─── handleWaggleTool ──────────────────────────────────────────────
 
-describe('handleAcpTool', () => {
+describe('handleWaggleTool', () => {
   it('publishes an event', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [{ do: 'publish', type: 'test.event', data: { msg: 'hi' } }] },
       backend,
     );
@@ -67,7 +67,7 @@ describe('handleAcpTool', () => {
 
   it('claims and releases a resource', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [
         { do: 'claim', resource: 'file:src/index.ts' },
         { do: 'release', resource: 'file:src/index.ts' },
@@ -83,7 +83,7 @@ describe('handleAcpTool', () => {
 
   it('gets state', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [{ do: 'get_state' }] },
       backend,
     );
@@ -93,7 +93,7 @@ describe('handleAcpTool', () => {
 
   it('gets state with key', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [{ do: 'get_state', key: 'progress' }] },
       backend,
     );
@@ -102,7 +102,7 @@ describe('handleAcpTool', () => {
 
   it('sets state', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [{ do: 'set_state', key: 'status', value: 'done' }] },
       backend,
     );
@@ -112,17 +112,17 @@ describe('handleAcpTool', () => {
 
   it('rejects unknown actions', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [{ do: 'shell', command: 'rm -rf /' }] },
       backend,
     );
     expect(result.results[0].ok).toBe(false);
-    expect(result.results[0].error).toContain('Unknown ACP action');
+    expect(result.results[0].error).toContain('Unknown waggle action');
   });
 
   it('rejects env actions (read_file, write_file, etc.)', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [
         { do: 'read_file', path: '/etc/passwd' },
         { do: 'write_file', path: '/tmp/evil', content: 'bad' },
@@ -135,7 +135,7 @@ describe('handleAcpTool', () => {
 
   it('parses dance from JSON string', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: JSON.stringify([{ do: 'get_state' }]) },
       backend,
     );
@@ -145,7 +145,7 @@ describe('handleAcpTool', () => {
 
   it('handles empty dance', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [] },
       backend,
     );
@@ -155,7 +155,7 @@ describe('handleAcpTool', () => {
 
   it('handles wait after ops', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [{ do: 'publish', type: 'done' }], wait: 'response' },
       backend,
     );
@@ -166,7 +166,7 @@ describe('handleAcpTool', () => {
 
   it('handles wait=true', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [], wait: true },
       backend,
     );
@@ -178,7 +178,7 @@ describe('handleAcpTool', () => {
 
   it('handles pure delay wait (number)', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [], wait: 50 },
       backend,
     );
@@ -189,7 +189,7 @@ describe('handleAcpTool', () => {
 
   it('handles wait as JSON string', async () => {
     const backend = mockBackend();
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [], wait: JSON.stringify({ types: ['x'], timeout: 1000 }) },
       backend,
     );
@@ -202,7 +202,7 @@ describe('handleAcpTool', () => {
     const backend = mockBackend({
       publishEvent: vi.fn().mockRejectedValue(new Error('connection refused')),
     });
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [{ do: 'publish', type: 'test' }] },
       backend,
     );
@@ -214,7 +214,7 @@ describe('handleAcpTool', () => {
     const backend = mockBackend({
       claimResource: vi.fn().mockRejectedValue(new Error('already claimed')),
     });
-    const result = await handleAcpTool(
+    const result = await handleWaggleTool(
       { dance: [
         { do: 'claim', resource: 'x' },
         { do: 'get_state' },

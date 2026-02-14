@@ -7,5 +7,11 @@
     "email": "jocelyn@honeyb.dev"
   },
   "repository": "https://github.com/honeybee-ai/claude-plugins",
-  "keywords": ["acp", "coordination", "multi-agent", "events", "waggle", "honeybee"]
+  "keywords": ["acp", "coordination", "multi-agent", "events", "waggle", "honeybee"],
+  "mcpServers": {
+    "waggle": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/dist/acp-mcp-server.js"]
+    }
+  }
 }

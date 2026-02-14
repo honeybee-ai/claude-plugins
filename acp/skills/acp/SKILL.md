@@ -47,9 +47,9 @@ curl -sf "${BASE}${NS}/claims" "${HEADERS[@]}" | jq '.'
 
 If env vars are not set, inform the user that ACP coordination is not configured for this session. They need to set `INCUBATOR_URL`, `ACP_NAMESPACE`, `ACP_AGENT_ID`, and `ACP_ROLE`.
 
-### Using the ACP MCP Tool
+### Using the Waggle MCP Tool
 
-The `acp` MCP tool is available when the plugin's server is running. Use it for coordination:
+The `waggle` MCP tool is available when the plugin's server is running. Use it for coordination:
 
 ```json
 // Publish an event

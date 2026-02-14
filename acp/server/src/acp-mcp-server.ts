@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * ACP MCP Server for Claude Code.
+ * Waggle MCP Server for Claude Code.
  *
- * Exposes a single "acp" tool that handles all coordination operations:
+ * Exposes a single "waggle" tool for ACP coordination:
  * publish, claim, release, get_state, set_state, wait.
  *
- * Claude Code's native tools handle the env side (Read, Write, Bash, etc.).
- * This server only exposes the ACP coordination layer.
+ * Env tools (read_file, shell, etc.) are injected as native tools
+ * by Claudio/propolis — NOT through this MCP server.
  *
  * Config via env vars:
  *   INCUBATOR_URL  - incubator server URL
@@ -15,6 +15,10 @@
  *   ACP_ROLE       - agent's role
  */
 
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
@@ -34,7 +38,7 @@ async function executeOp(op: Operation, backend: AcpBackend): Promise<OpResult> 
   const action = op.do;
 
   if (!ACP_ACTIONS.has(action)) {
-    return { op: action, ok: false, error: `Unknown ACP action "${action}". Available: publish, claim, release, get_state, set_state` };
+    return { op: action, ok: false, error: `Unknown waggle action "${action}". Available: publish, claim, release, get_state, set_state` };
   }
 
   try {
@@ -77,9 +81,9 @@ async function executeOp(op: Operation, backend: AcpBackend): Promise<OpResult> 
 }
 
 /**
- * Handle the compound ACP tool call.
+ * Handle the compound waggle tool call.
  */
-export async function handleAcpTool(
+export async function handleWaggleTool(
   args: Record<string, unknown>,
   backend: AcpBackend,
 ): Promise<{ results: OpResult[]; wakeEvents?: string[] }> {
@@ -137,15 +141,15 @@ export async function handleAcpTool(
  */
 export function createServer(backend: AcpBackend): Server {
   const server = new Server(
-    { name: 'acp', version: '1.0.0' },
+    { name: 'waggle', version: '1.0.0' },
     { capabilities: { tools: {} } },
   );
 
-  // List tools — one tool: "acp"
+  // List tools — one tool: "waggle"
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: [
       {
-        name: 'acp',
+        name: 'waggle',
         description: [
           'Execute ACP coordination operations. Operations run sequentially.',
           'Actions: publish, claim, release, get_state, set_state.',
@@ -171,7 +175,7 @@ export function createServer(backend: AcpBackend): Server {
 
   // Call tool
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    if (request.params.name !== 'acp') {
+    if (request.params.name !== 'waggle') {
       return {
         content: [{ type: 'text', text: `Unknown tool: ${request.params.name}` }],
         isError: true,
@@ -179,7 +183,7 @@ export function createServer(backend: AcpBackend): Server {
     }
 
     try {
-      const result = await handleAcpTool(
+      const result = await handleWaggleTool(
         request.params.arguments ?? {},
         backend,
       );
@@ -188,13 +192,143 @@ export function createServer(backend: AcpBackend): Server {
       };
     } catch (err) {
       return {
-        content: [{ type: 'text', text: `ACP error: ${(err as Error).message}` }],
+        content: [{ type: 'text', text: `Waggle error: ${(err as Error).message}` }],
         isError: true,
       };
     }
   });
 
   return server;
+}
+
+// ─── Auto-detection ──────────────────────────────────────────────
+
+interface BroodState {
+  name: string;
+  hives: Record<string, { pid: number; port: number }>;
+  startedAt: string;
+}
+
+/**
+ * Find .honeyb/brood.state.json by walking up from cwd.
+ * Returns { url, namespace } or null.
+ */
+function detectFromBroodState(): { url: string; namespace: string } | null {
+  let dir = process.cwd();
+  for (let i = 0; i < 20; i++) {
+    const stateFile = join(dir, '.honeyb', 'brood.state.json');
+    if (existsSync(stateFile)) {
+      try {
+        const state: BroodState = JSON.parse(readFileSync(stateFile, 'utf-8'));
+        const hiveNames = Object.keys(state.hives);
+        if (hiveNames.length === 0) return null;
+        const firstHive = state.hives[hiveNames[0]];
+        // Verify process is still running
+        try { process.kill(firstHive.pid, 0); } catch { return null; }
+        return {
+          url: `http://localhost:${firstHive.port}`,
+          namespace: 'default',
+        };
+      } catch {
+        return null;
+      }
+    }
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
+// ─── Auto-spawn incubator ────────────────────────────────────────
+
+const DEFAULT_PORT = 3100;
+
+/**
+ * Check if something is listening on a port.
+ */
+async function isPortOpen(port: number): Promise<boolean> {
+  const { request: httpReq } = await import('node:http');
+  return new Promise((resolve) => {
+    const req = httpReq(`http://localhost:${port}/api/state`, { timeout: 2000 }, (res) => {
+      res.resume();
+      resolve(res.statusCode !== undefined);
+    });
+    req.on('error', () => resolve(false));
+    req.on('timeout', () => { req.destroy(); resolve(false); });
+    req.end();
+  });
+}
+
+/**
+ * Find the incubator binary. Checks:
+ * 1. INCUBATOR_BIN env var
+ * 2. Relative to CLAUDE_PLUGIN_ROOT (plugins/acp → incubator)
+ * 3. Relative to this file via import.meta.url
+ * 4. Relative to cwd (honeybee/incubator/dist/bin.js)
+ */
+function findIncubatorBin(): string | null {
+  if (process.env.INCUBATOR_BIN) return process.env.INCUBATOR_BIN;
+
+  // From plugin root: plugins/acp/ → ../../incubator/dist/bin.js
+  const pluginRoot = process.env.CLAUDE_PLUGIN_ROOT;
+  if (pluginRoot) {
+    const candidate = join(pluginRoot, '..', '..', 'incubator', 'dist', 'bin.js');
+    if (existsSync(candidate)) return candidate;
+  }
+
+  // From this file: plugins/acp/server/dist/acp-mcp-server.js → 4 levels up
+  try {
+    const thisFile = new URL(import.meta.url).pathname;
+    const candidate = join(dirname(thisFile), '..', '..', '..', '..', 'incubator', 'dist', 'bin.js');
+    if (existsSync(candidate)) return candidate;
+  } catch { /* not ESM or no import.meta */ }
+
+  // From cwd (likely honeybee/)
+  const fromCwd = join(process.cwd(), 'incubator', 'dist', 'bin.js');
+  if (existsSync(fromCwd)) return fromCwd;
+
+  return null;
+}
+
+let spawnedIncubator: ChildProcess | null = null;
+
+/**
+ * Spawn an incubator if none is running. Returns the URL.
+ */
+async function ensureIncubator(port: number): Promise<string> {
+  const url = `http://localhost:${port}`;
+
+  if (await isPortOpen(port)) return url;
+
+  const bin = findIncubatorBin();
+  if (!bin) return url; // Can't spawn — ops will error with ECONNREFUSED
+
+  // Spawn detached so it outlives this process
+  spawnedIncubator = spawn('node', [bin, `--port=${port}`], {
+    detached: true,
+    stdio: 'ignore',
+  });
+  spawnedIncubator.unref();
+
+  // Write state file so other tools can find it
+  const stateDir = join(process.cwd(), '.honeyb');
+  try {
+    mkdirSync(stateDir, { recursive: true });
+    writeFileSync(join(stateDir, 'brood.state.json'), JSON.stringify({
+      name: 'waggle-auto',
+      hives: { default: { pid: spawnedIncubator.pid, port } },
+      startedAt: new Date().toISOString(),
+    }, null, 2));
+  } catch { /* best effort */ }
+
+  // Wait for it to be ready (up to 5s)
+  for (let i = 0; i < 25; i++) {
+    await new Promise(r => setTimeout(r, 200));
+    if (await isPortOpen(port)) return url;
+  }
+
+  return url; // Return anyway — maybe it's still starting
 }
 
 // ─── Main (only when run directly, not imported) ─────────────────
@@ -204,21 +338,19 @@ const isMainModule = process.argv[1] &&
 
 if (isMainModule) {
   (async () => {
-    const serverUrl = process.env.INCUBATOR_URL;
-    const namespace = process.env.ACP_NAMESPACE ?? 'default';
-    const agentId = process.env.ACP_AGENT_ID;
-
-    if (!serverUrl || !agentId) {
-      console.error('Missing required env vars: INCUBATOR_URL, ACP_AGENT_ID');
-      process.exit(1);
-    }
+    // Auto-detect: brood state → env vars → auto-spawn
+    const detected = detectFromBroodState();
+    const port = detected ? parseInt(new URL(detected.url).port) : DEFAULT_PORT;
+    const serverUrl = process.env.INCUBATOR_URL ?? detected?.url ?? await ensureIncubator(port);
+    const namespace = process.env.ACP_NAMESPACE ?? detected?.namespace ?? 'default';
+    const agentId = process.env.ACP_AGENT_ID ?? `claude-${randomBytes(4).toString('hex')}`;
 
     const backend = new AcpHttpBackend(serverUrl, namespace, agentId);
     const server = createServer(backend);
     const transport = new StdioServerTransport();
     await server.connect(transport);
   })().catch((err) => {
-    console.error('ACP MCP server error:', err);
+    console.error('Waggle MCP server error:', (err as Error).message);
     process.exit(1);
   });
 }

@@ -37,7 +37,7 @@ if [[ -n "${ACP_WAKE_ON:-}" ]]; then
     jq -n '{
       "decision": "block",
       "reason": "ACP events pending. Check for new coordination events and handle them before stopping.",
-      "systemMessage": "claude-acp: Pending events detected. Use the acp tool to check events before stopping."
+      "systemMessage": "claude-acp: Pending events detected. Use the waggle tool to check events before stopping."
     }'
     exit 0
   fi

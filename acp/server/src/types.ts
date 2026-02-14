@@ -1,6 +1,6 @@
 /**
- * Types for the ACP MCP server.
- * Mirrors the waggle types from incubator but only includes ACP operations.
+ * Types for the waggle MCP server.
+ * Exposes ACP coordination as a single compound tool for Claude Code.
  */
 
 export type WaitSpec = boolean | string | string[] | number | { types?: string[]; timeout?: number };

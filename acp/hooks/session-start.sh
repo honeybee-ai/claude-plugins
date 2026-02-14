@@ -55,7 +55,7 @@ INSTRUCTIONS=$(echo "$PROTOCOL_RESP" | jq -r '.instructions // ""' 2>/dev/null)
 # Build wake types hint
 WAKE_HINT=""
 if [[ -n "${ACP_WAKE_ON:-}" ]]; then
-  WAKE_HINT="Listen for events: ${ACP_WAKE_ON}. Use the acp tool with wait to sleep until they arrive."
+  WAKE_HINT="Listen for events: ${ACP_WAKE_ON}. Use the waggle tool with wait to sleep until they arrive."
 fi
 
 # Build context message
@@ -65,11 +65,13 @@ Role: ${ACP_ROLE} — ${ROLE_DESC}
 Phase: ${CURRENT_PHASE}
 Server: ${INCUBATOR_URL} | Namespace: ${ACP_NAMESPACE} | Agent: ${ACP_AGENT_ID}
 
-Use the 'acp' MCP tool to coordinate with other agents:
+Use the 'waggle' MCP tool to coordinate with other agents:
 - publish: Emit events for other agents
 - claim/release: Lock resources to avoid conflicts
 - get_state/set_state: Read/write shared state
 - wait: Sleep until events arrive (saves API calls)
+
+Example: {\"dance\":\"[{\\\"do\\\":\\\"publish\\\",\\\"type\\\":\\\"task.done\\\",\\\"data\\\":{}}]\",\"wait\":\"review.complete\"}
 
 ${INSTRUCTIONS:+Protocol instructions: ${INSTRUCTIONS}}
 ${WAKE_HINT}"
