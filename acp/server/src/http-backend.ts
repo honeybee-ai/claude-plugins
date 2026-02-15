@@ -22,6 +22,7 @@ export class AcpHttpBackend implements AcpBackend {
   private base: string;
   private ns: string;
   private agentId: string;
+  private sessionToken: string | undefined;
   private ws: WebSocket | null = null;
   private wsBuffer: BufferedEvent[] = [];
   private waiters: Array<{
@@ -35,6 +36,8 @@ export class AcpHttpBackend implements AcpBackend {
     this.base = serverUrl.replace(/\/$/, '');
     this.ns = namespace === 'default' ? '' : `/${encodeURIComponent(namespace)}`;
     this.agentId = agentId;
+    // Read session token from env (set by orchestrator for anti-spoofing)
+    this.sessionToken = process.env['ACP_SESSION_TOKEN'] || undefined;
   }
 
   // ─── REST methods ────────────────────────────────────────────
@@ -48,6 +51,9 @@ export class AcpHttpBackend implements AcpBackend {
       const headers: Record<string, string> = {
         'X-Agent-Id': this.agentId,
       };
+      if (this.sessionToken) {
+        headers['X-Session-Token'] = this.sessionToken;
+      }
       let payload: string | undefined;
       if (body !== undefined) {
         payload = JSON.stringify(body);

@@ -1,0 +1,16 @@
+{
+  "description": "Log all tool calls to JSONL for usage analysis",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/log-tool.sh",
+            "timeout": 2
+          }
+        ]
+      }
+    ]
+  }
+}
