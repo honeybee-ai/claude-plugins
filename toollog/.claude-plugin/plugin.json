@@ -1,10 +1,9 @@
 {
-  "name": "claude-toollog",
+  "name": "toollog",
   "version": "1.0.0",
   "description": "Log all tool calls to JSONL for usage analysis — purely observational, never blocks",
   "author": {
-    "name": "Honeybee AI",
-    "email": "jocelyn@honeyb.dev"
+    "name": "Honeybee AI"
   },
   "keywords": ["telemetry", "logging", "tool-usage", "analytics"]
 }

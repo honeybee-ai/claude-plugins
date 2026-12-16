@@ -1,0 +1,24 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "honeybee-claude-plugins",
+  "description": "Claude Code plugins: ACP multi-agent coordination and tool-call logging",
+  "owner": {
+    "name": "Honeybee AI"
+  },
+  "plugins": [
+    {
+      "name": "acp-coordination",
+      "description": "ACP coordination for Claude Code: events, claims, state and wait via MCP + hooks. Needs a running ACP incubator server.",
+      "version": "1.0.0",
+      "author": { "name": "Honeybee AI" },
+      "source": "./acp"
+    },
+    {
+      "name": "toollog",
+      "description": "Logs every tool call to a local JSONL file for usage analysis; never blocks.",
+      "version": "1.0.0",
+      "author": { "name": "Honeybee AI" },
+      "source": "./toollog"
+    }
+  ]
+}
