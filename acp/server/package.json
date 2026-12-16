@@ -1,5 +1,5 @@
 {
-  "name": "@honeybee-ai/claude-acp-server",
+  "name": "@honeybee-ai/acp-coordination-server",
   "version": "1.0.0",
   "private": true,
   "type": "module",
