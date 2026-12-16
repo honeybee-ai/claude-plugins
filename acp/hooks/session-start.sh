@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# claude-acp SessionStart hook
+# acp-coordination SessionStart hook
 # Connects to incubator, registers role, injects ACP coordination context.
 #
 # Required env vars:
@@ -22,7 +22,7 @@ if [[ -z "${INCUBATOR_URL:-}" ]] || [[ -z "${ACP_NAMESPACE:-}" ]] || [[ -z "${AC
 {
   "hookSpecificOutput": {
     "hookEventName": "SessionStart",
-    "additionalContext": "claude-acp plugin installed but not configured. Set INCUBATOR_URL, ACP_NAMESPACE, ACP_AGENT_ID, ACP_ROLE to enable coordination."
+    "additionalContext": "acp-coordination plugin installed but not configured. Set INCUBATOR_URL, ACP_NAMESPACE, ACP_AGENT_ID, ACP_ROLE to enable coordination."
   }
 }
 EOF

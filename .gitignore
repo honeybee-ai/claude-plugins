@@ -5,3 +5,16 @@ dist/
 .env
 package-lock.json
 pnpm-lock.yaml
+
+# local agent tooling
+.claude/
+.cursor/
+.cursorrules
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.github/copilot-instructions.md
+.context/
+.omega/
+plans/
+docs/superpowers/
